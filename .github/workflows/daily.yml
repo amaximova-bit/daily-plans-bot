@@ -1,0 +1,25 @@
+# Положите в репозиторий как .github/workflows/daily.yml
+name: Daily plans
+
+on:
+  schedule:
+    - cron: "30 7 * * 1-5"  # 12:30 по Алматы (UTC+5), пн–пт
+  workflow_dispatch:         # кнопка "Run workflow" для ручного запуска
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python bot.py
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ secrets.SLACK_CHANNEL }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          SHEET_NAME: ${{ secrets.SHEET_NAME }}
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+          TEST_MODE: ${{ vars.TEST_MODE || 'true' }}
