@@ -198,7 +198,11 @@ def main():
     if day is None:
         sys.exit("Не понял дату, используйте формат ДД.ММ.ГГГГ")
 
-    tasks = tasks_for(load_rows(), day)
+       rows = load_rows()
+    print(f"[лог] вкладка={os.environ.get('SHEET_NAME')!r}, строк={len(rows)}, ищу дату {day.strftime('%d.%m.%Y')}")
+    print(f"[лог] последние даты в столбце C: {[cell(r, 'date') for r in rows[-5:]]}")
+    tasks = tasks_for(rows, day)
+    print(f"[лог] найдено задач: {len(tasks)}")
     text = build_message(tasks, day, test_mode)
 
     if args.dry_run:
