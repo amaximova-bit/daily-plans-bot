@@ -38,11 +38,12 @@ COLUMNS = {
 
 # Имя в таблице -> Slack user ID (Профиль человека в Slack -> ⋮ -> Copy member ID)
 USERS = {
-    "Lera": "U00000000",
-    "Zosia": "U00000000",
-    "Max": "U00000000",
-    "Sonia": "U00000000",
-    "Yulia": "U00000000",
+    "Zosia": "U045LGWH1DL",   # Sofia Koretnikova
+    "Albina": "U057SPR6THQ",
+    "Yulia": "U07A17907S6",
+    "Lera": "U07AMB39LMB",
+    "Max": "U0BUNDWTY2J",
+    "Sonia": "U00000000",     # TODO: вписать ID
 }
 
 SKIP_DONE = False         # True — не показывать задачи, где уже стоит галочка
