@@ -1,11 +1,6 @@
 """
 Daily plans bot: каждое утро берёт из Google Таблицы задачи на сегодня
 и публикует их в Slack с упоминанием ответственных.
-
-Запуск:
-    python bot.py --dry-run              # только показать сообщение в консоли, ничего не отправлять
-    python bot.py                        # отправить в Slack (с учётом TEST_MODE)
-    python bot.py --date 22.12.2026      # сделать вид, что сегодня другая дата
 """
 
 import argparse
@@ -23,36 +18,29 @@ try:
 except ImportError:
     pass
 
-# ---------------------------------------------------------------------------
-# НАСТРОЙКИ ТАБЛИЦЫ
-# Буквы столбцов. Проверьте по своей таблице и поправьте, если не совпадают.
-# ---------------------------------------------------------------------------
 COLUMNS = {
-    "date": "C",      # 15.12.2026
-    "done": "E",      # чекбокс "сделано"
-    "task": "G",      # "Пинг по рефералке декабрь"
-    "audience": "H",  # "агенты + сф"
-    "comment": "I",   # "пришлю в тред"
-    "owner": "K",     # "Lera", "Zosia", ...
+    "date": "C",
+    "done": "E",
+    "task": "G",
+    "audience": "H",
+    "comment": "I",
+    "owner": "K",
 }
 
-# Имя в таблице -> Slack user ID (Профиль человека в Slack -> ⋮ -> Copy member ID)
 USERS = {
-    "Zosia": "U045LGWH1DL",   # Sofia Koretnikova
+    "Zosia": "U045LGWH1DL",
     "Albina": "U057SPR6THQ",
     "Yulia": "U07A17907S6",
     "Lera": "U07AMB39LMB",
     "Max": "U0BUNDWTY2J",
-    "Sonia": "U00000000",     # TODO: вписать ID
+    "Sonia": "U00000000",
 }
 
-SKIP_DONE = False         # True — не показывать задачи, где уже стоит галочка
-POST_IF_EMPTY = False     # True — писать "на сегодня планов нет", если задач нет
+SKIP_DONE = False
+POST_IF_EMPTY = False
 
 WEEKDAYS_RU = ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"]
 
-# Пожелание в конце сообщения. Каждый день выбирается одно (без повторов два дня подряд).
-# Можно дописывать свои строки — просто в кавычках и с запятой в конце.
 GREETINGS = [
     "Хорошего дня, команда! :sunny:",
     "Пусть сегодня всё получается легко :sparkles:",
@@ -78,18 +66,16 @@ FRIDAY_GREETINGS = [
 ]
 
 
-def pick_greeting(day: date) -> str:
+def pick_greeting(day):
     if day.weekday() == 0:
         pool = MONDAY_GREETINGS
     elif day.weekday() == 4:
         pool = FRIDAY_GREETINGS
     else:
         pool = GREETINGS
-    # выбор зависит от даты: один и тот же день — одно пожелание, соседние дни — разные
     return pool[day.toordinal() % len(pool)]
 
 
-# ---------------------------------------------------------------------------
 def env(name, default=None, required=False):
     value = os.environ.get(name, default)
     if required and not value:
@@ -97,7 +83,7 @@ def env(name, default=None, required=False):
     return value
 
 
-def col_index(letter: str) -> int:
+def col_index(letter):
     n = 0
     for ch in letter.upper():
         n = n * 26 + (ord(ch) - ord("A") + 1)
@@ -109,7 +95,7 @@ def cell(row, key):
     return row[i].strip() if i < len(row) else ""
 
 
-def parse_date(text: str):
+def parse_date(text):
     for fmt in ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"):
         try:
             return datetime.strptime(text.strip(), fmt).date()
@@ -133,10 +119,12 @@ def load_rows():
     sh = gc.open_by_key(env("GOOGLE_SHEET_ID", required=True))
     sheet_name = env("SHEET_NAME")
     ws = sh.worksheet(sheet_name) if sheet_name else sh.sheet1
-    return ws.get_all_values()
+    rows = ws.get_all_values()
+    print(f"[лог] Таблица: {sh.title} | вкладка: {ws.title!r} | строк: {len(rows)}")
+    return rows
 
 
-def tasks_for(rows, day: date):
+def tasks_for(rows, day):
     tasks = []
     for row in rows:
         if parse_date(cell(row, "date")) != day:
@@ -158,14 +146,14 @@ def tasks_for(rows, day: date):
     return tasks
 
 
-def mention(name: str, test_mode: bool) -> str:
+def mention(name, test_mode):
     user_id = USERS.get(name)
     if test_mode or not user_id or user_id == "U00000000":
-        return f"*@{name}*"          # обычный текст — уведомление никому не придёт
-    return f"<@{user_id}>"           # настоящий тег
+        return f"*@{name}*"
+    return f"<@{user_id}>"
 
 
-def build_message(tasks, day: date, test_mode: bool) -> str:
+def build_message(tasks, day, test_mode):
     header = f":sunrise: *Планы на {day.strftime('%d.%m.%Y')} ({WEEKDAYS_RU[day.weekday()]})*"
     if test_mode:
         header = ":test_tube: _тестовый режим, никого не тегаю_\n" + header
@@ -188,8 +176,8 @@ def build_message(tasks, day: date, test_mode: bool) -> str:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run", action="store_true", help="не отправлять, только напечатать")
-    parser.add_argument("--date", help="дата вместо сегодняшней, например 22.12.2026")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--date")
     args = parser.parse_args()
 
     test_mode = env("TEST_MODE", "true").lower() in ("1", "true", "yes")
@@ -198,11 +186,11 @@ def main():
     if day is None:
         sys.exit("Не понял дату, используйте формат ДД.ММ.ГГГГ")
 
-       rows = load_rows()
-    print(f"[лог] вкладка={os.environ.get('SHEET_NAME')!r}, строк={len(rows)}, ищу дату {day.strftime('%d.%m.%Y')}")
-    print(f"[лог] последние даты в столбце C: {[cell(r, 'date') for r in rows[-5:]]}")
+    rows = load_rows()
+    print(f"[лог] Ищу дату: {day.strftime('%d.%m.%Y')} в столбце {COLUMNS['date']}")
+    print(f"[лог] Последние значения в столбце даты: {[cell(r, 'date') for r in rows[-5:]]}")
     tasks = tasks_for(rows, day)
-    print(f"[лог] найдено задач: {len(tasks)}")
+    print(f"[лог] Найдено задач: {len(tasks)}")
     text = build_message(tasks, day, test_mode)
 
     if args.dry_run:
@@ -211,13 +199,6 @@ def main():
     if not tasks and not POST_IF_EMPTY:
         print("Задач на сегодня нет, ничего не отправляю.")
         return
-
-    # Проверка, что в коде остались ненастроенные ID (только в боевом режиме)
-    if not test_mode:
-        missing = {o for t in tasks for o in t["owners"]
-                   if USERS.get(o, "U00000000") == "U00000000"}
-        if missing:
-            print(f"Внимание: нет Slack ID для {', '.join(sorted(missing))} — они будут без тега")
 
     from slack_sdk import WebClient
     client = WebClient(token=env("SLACK_BOT_TOKEN", required=True))
